@@ -225,6 +225,25 @@ jobs:
           if ! grep -q 'name="robots" content="noindex"' _dist/404.html; then
             echo "::error::404.html 缺 noindex"; exit 1
           fi
+          # GTM / GA4（2026-11-30）：① 全站页面带容器 ID；
+          # ② 每条 CSP 都放行 googletagmanager.com（脚本）与 google-analytics.com（上报）。
+          # 只放脚本不放上报域 = 脚本能加载但 GA4 数据发不出去。
+          if ! grep -q 'GTM-PBDBR28R' _dist/index.html; then
+            echo "::error::首页缺 GTM-PBDBR28R 统计代码"; exit 1
+          fi
+          if ! grep -q 'GTM-PBDBR28R' _dist/404.html; then
+            echo "::error::404 页缺 GTM-PBDBR28R 统计代码"; exit 1
+          fi
+          CSP_BAD=$(grep 'Content-Security-Policy:' _dist/_headers | grep -vc 'https://www.googletagmanager.com' || true)
+          CSP_ALL=$(grep -c 'Content-Security-Policy:' _dist/_headers || true)
+          if [ "$CSP_ALL" -eq 0 ] || [ "$CSP_BAD" -ne 0 ]; then
+            echo "::error::有 $CSP_BAD / $CSP_ALL 条 CSP 未放行 googletagmanager.com"; exit 1
+          fi
+          CSP_BAD=$(grep 'Content-Security-Policy:' _dist/_headers | grep -vc 'https://www.google-analytics.com' || true)
+          if [ "$CSP_BAD" -ne 0 ]; then
+            echo "::error::有 $CSP_BAD 条 CSP 未放行 google-analytics.com（GA4 上报会被挡）"; exit 1
+          fi
+          echo "  ✅ GTM-PBDBR28R 全站注入 + $CSP_ALL 条 CSP 放行脚本域与上报域"
           # 搜索引擎站长验证文件（百度 baidu_verify_*.html / Google google*.html）：
           # ① 必须按原名落在产物根；② 必须在 _redirects 里有 200 改写 ——
           #    CF Pages 会把 /xxx.html 308 跳到 /xxx，而百度不跟随跳转，

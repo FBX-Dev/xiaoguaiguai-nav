@@ -978,6 +978,19 @@ const TOC_SCRIPT = `<script>
 })();
 </script>`;
 
+/**
+ * GTM / GA4 容器加载器（2026-11-30 接入，容器 GTM-PBDBR28R）。
+ * 代码按用户提供原文逐字注入，勿改 ID、勿改成 gtag('config', 'G-xxx') 直连写法。
+ * 🔴 必须与 _headers 的 CSP 白名单同批上线：script-src 放行 googletagmanager.com，
+ *    connect-src 放行 google-analytics.com，否则脚本能加载但数据发不出去。
+ */
+const ANALYTICS_SCRIPT = `<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-PBDBR28R"></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+</script>`;
+
 function shell({ title, desc, body, canonical, active, noindex, updated, ogImageUrl }) {
   // 首页 <title> 兼顾两端：前半句是品牌主张（人味、可传播），
   // 后半句是搜索词（家庭与成长 / 实用 / 内容站），共 21 字，未被搜索结果截断。
@@ -1014,6 +1027,7 @@ ${canonical ? `<meta property="og:url" content="${SITE.origin}${canonical}" />` 
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
 ${updated ? `<meta name="last-modified" content="${escapeHtml(updated)}" />` : ""}
+${ANALYTICS_SCRIPT}
 <style>${BASE_CSS}</style>
 </head>
 <body>

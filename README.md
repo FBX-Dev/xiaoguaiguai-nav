@@ -454,6 +454,23 @@ CSP 的作用是拦掉 CF 边缘自动注入的 RUM 信标（`static.cloudflarei
 `observability.enabled=false` 与字符串剥离都无效，只有 CSP 能拦住。其中 `script-src` 必须含 `'unsafe-inline'`，
 否则首页与工具页的内联 `<script>` 会被全部拦死。
 
+### 2026-11-30 追加：GA4 / GTM 统计代码
+
+容器 `GTM-PBDBR28R` 的加载器由 `build.mjs` 的 `ANALYTICS_SCRIPT` 常量**逐字注入全站 head**
+（`shell()` 统一输出，admin 后台壳与站长验证文件除外）。用户提供的是 **GTM 容器加载器**
+（`gtm.js?id=...` + `dataLayer` + `gtag('js')`），**不是** GA4 直连写法（`gtag('config', 'G-xxx')`），勿改写法。
+
+CSP 已在 9 个内容页块同步放行：
+
+| 指令 | 追加域名 | 作用 |
+|---|---|---|
+| `script-src` / `script-src-elem` | `https://www.googletagmanager.com https://www.google-analytics.com` | 让 `gtm.js` 能加载 |
+| `connect-src` | `https://www.google-analytics.com https://www.googletagmanager.com https://analytics.google.com` | 让 GA4 `g/collect` 上报发得出去 |
+
+> 🔴 **只放脚本不放上报域 = 脚本能加载但数据发不出去**。`_selfcheck.py` 与 `deploy.yml` 各有门禁：
+> 产物页缺容器 ID、或任一 CSP 块缺上述域名即构建失败。
+> 容器内的 GA4 标签在 GTM 后台配置，本仓库控制不到；容器内没有标签则脚本加载但没有数据。
+
 ## 十一之二、挂 Google AdSense 时需回改 CSP
 
 `_headers` 顶部已留出详细注释块。届时需在当前 CSP 基础上放行：
