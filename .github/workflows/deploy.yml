@@ -244,6 +244,14 @@ jobs:
             echo "::error::有 $CSP_BAD 条 CSP 未放行 google-analytics.com（GA4 上报会被挡）"; exit 1
           fi
           echo "  ✅ GTM-PBDBR28R 全站注入 + $CSP_ALL 条 CSP 放行脚本域与上报域"
+          # ads.txt：AdSense 授权声明，必须根路径、纯文本、内容逐字
+          if [ ! -f _dist/ads.txt ]; then
+            echo "::error::缺 _dist/ads.txt（AdSense 授权声明）"; exit 1
+          fi
+          if [ "$(tr -d '\r\n' < _dist/ads.txt)" != 'google.com, pub-3948558780581083, DIRECT, f08c47fec0942fa0' ]; then
+            echo "::error::ads.txt 内容不符（须逐字匹配）"; exit 1
+          fi
+          echo "  ✅ ads.txt 已下发且内容逐字一致"
           # 搜索引擎站长验证文件（百度 baidu_verify_*.html / Google google*.html）：
           # ① 必须按原名落在产物根；② 必须在 _redirects 里有 200 改写 ——
           #    CF Pages 会把 /xxx.html 308 跳到 /xxx，而百度不跟随跳转，

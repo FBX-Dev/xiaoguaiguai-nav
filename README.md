@@ -147,6 +147,7 @@
 ├─ assets/
 │  └─ sidebar-ad.webp  # 侧栏默认方形广告图（576×576，2 倍图）
 ├─ favicon.svg         # 站点图标
+├─ ads.txt             # AdSense 授权声明（根路径纯文本，内容逐字）
 ├─ baidu_verify_*.html # 百度站长验证文件（按原名落产物根，另需 _redirects 200 改写）
 ├─ _headers            # 安全头与缓存策略（含 CSP）
 ├─ README.md           # 本文件
@@ -484,6 +485,13 @@ CSP 已在 9 个内容页块同步放行：
 
 > ⚠️ 放行后 CF RUM 信标拦截不受影响（`script-src-elem` 里仍只列白名单域名，不含 `cloudflareinsights.com`），
 > 但 `script-src 'self'` 若被改成通配符就会同时放过 RUM。改完务必用 `_trash_e2e.cjs` 的「RUM 拦截」项复验。
+
+### ads.txt（2026-11-30 已放）
+
+仓库根 `ads.txt` 一行：`google.com, pub-3948558780581083, DIRECT, f08c47fec0942fa0`。
+`build.mjs` 按原名拷进产物根，`_headers` 显式给 `text/plain; charset=utf-8` 且不缓存。
+🔴 内容必须**逐字**（逗号 + 空格分隔），`_selfcheck.py` 与 `deploy.yml` 均有门禁。
+注意：ads.txt 只是授权声明文件，**不代表 AdSense 已审核通过**；换 publisher ID 时才改这一行。
 
 ## 十一之三、SEO 与收录
 

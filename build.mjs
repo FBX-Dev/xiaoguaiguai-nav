@@ -1379,7 +1379,9 @@ function build() {
   /* ---- 静态文件拷贝 ---- */
   // 注：不再拷贝 nav.json —— 站点已转为纯内容站，外部资源导航已下线。
   // _redirects 负责把已下线的 /nav.json 301 收口到首页。
-  for (const f of ["favicon.svg", "_headers", "_redirects", "README.md"]) {
+  // ads.txt 必须是站点根路径的纯文本，AdSense 按 URL 逐字校验；
+  // 内容由仓库根 ads.txt 原样拷贝，不在这里拼字符串。
+  for (const f of ["favicon.svg", "_headers", "_redirects", "README.md", "ads.txt"]) {
     const src = path.join(ROOT, f);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(OUT, f));
   }

@@ -107,6 +107,12 @@
   Content-Type: text/plain; charset=utf-8
   Cache-Control: max-age=0, must-revalidate
 
+# ── ads.txt：AdSense 授权声明 ──────────────────
+# 必须在根路径、纯文本、内容逐字（逗号 + 空格分隔），Google 按 URL 抓取校验。
+/ads.txt
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: max-age=0, must-revalidate
+
 # ── 后台：不缓存，刻意不加 CSP ──────────────────
 /admin/
   Cache-Control: max-age=0, must-revalidate
