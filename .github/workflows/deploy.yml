@@ -37,6 +37,10 @@ jobs:
       # "Node.js 20 is deprecated" 警告注解，故统一升到 node24 版本。
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # sitemap 工具页 lastmod 取 git 提交日期（真实更新时间，可复现）。
+          # 浅克隆只有最新 commit，查不到工具文件的历史日期 → 拉完整历史（仓库仅 1.2MB）。
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@v7

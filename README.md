@@ -517,8 +517,9 @@ CSP 已在 9 个内容页块同步放行：
 
 ### sitemap lastmod 口径
 
-- 文章：frontmatter `updated`（无则 `date`）；工具：`tools/<slug>.html` 源文件 mtime（编辑保存即自动刷新）；
+- 文章：frontmatter `updated`（无则 `date`）；工具：`tools/<slug>.html` 的 git 最后提交日期（本地无 .git 时回落 mtime）；
   首页 / 列表 / 分类：该页最新内容日期；合规页：frontmatter `updated`。
+- 🔴 CI 的 `actions/checkout` 必须 `fetch-depth: 0`，否则查不到文件历史，lastmod 会退回构建日（2027-01-02 踩过）。
 - **不使用构建日** —— 否则每次 build 全站 lastmod 都变今天，搜索引擎会认为 lastmod 不可信。
 
 提交入口：Google Search Console → 添加资源 `xiaoguaiguai.cn` → 提交 `https://xiaoguaiguai.cn/sitemap.xml`。

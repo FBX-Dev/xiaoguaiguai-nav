@@ -34,6 +34,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { execSync } from "node:child_process";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const SRC_POSTS = path.join(ROOT, "posts");
@@ -1100,23 +1101,34 @@ function readPosts() {
  * 五、工具
  * ========================================================== */
 
+/**
+ * 工具页的真实更新日：优先 git 最后一次提交日期（CI 里可复现），
+ * 本地无 .git 时回落到源文件 mtime（编辑保存即变）。
+ * ⚠️ 不能只用 mtime：GitHub Actions 的 checkout 会把所有文件 mtime 设成当天，
+ *    线上 sitemap 工具页 lastmod 会全变构建日（2027-01-02 踩过这个坑）。
+ */
+function toolUpdated(slug) {
+  try {
+    const out = execSync(`git log -1 --format=%cs -- tools/${slug}.html`, {
+      cwd: ROOT, stdio: ["ignore", "pipe", "ignore"],
+    }).toString().trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(out)) return out;
+  } catch (e) {}
+  try {
+    const fp = path.join(SRC_TOOLS, `${slug}.html`);
+    if (fs.existsSync(fp)) {
+      const d = fs.statSync(fp).mtime;
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+  } catch (e) {}
+  return "";
+}
+
 function readTools() {
   const p = path.join(SRC_TOOLS, "tools.json");
   if (!fs.existsSync(p)) return [];
   const list = JSON.parse(fs.readFileSync(p, "utf8"));
-  return (list.tools || []).filter((t) => t.published !== false).map((t) => {
-    // lastmod 取「工具源文件最后修改日」—— 每次构建自动读 mtime，编辑保存即刷新。
-    // 不用构建日：否则每次 build 全站工具页 lastmod 都变成今天，等于没有信息量。
-    let updated = "";
-    try {
-      const fp = path.join(SRC_TOOLS, `${t.slug}.html`);
-      if (fs.existsSync(fp)) {
-        const d = fs.statSync(fp).mtime;
-        updated = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      }
-    } catch (e) {}
-    return Object.assign({}, t, { updated });
-  });
+  return (list.tools || []).filter((t) => t.published !== false).map((t) => Object.assign({}, t, { updated: toolUpdated(t.slug) }));
 }
 
 /* ============================================================
