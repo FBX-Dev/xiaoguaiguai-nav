@@ -1078,6 +1078,8 @@ function readPosts() {
       slug,
       title: data.title || slug,
       date: fmtDate(data.date),
+      // 文章更新日：frontmatter 写了 updated 就用它，否则回落发布日期
+      updated: fmtDate(data.updated) || fmtDate(data.date),
       category: cat ? cat.name : data.category || "",
       catSlug: cat ? cat.slug : "",
       excerpt: data.excerpt || "",
@@ -1102,7 +1104,19 @@ function readTools() {
   const p = path.join(SRC_TOOLS, "tools.json");
   if (!fs.existsSync(p)) return [];
   const list = JSON.parse(fs.readFileSync(p, "utf8"));
-  return (list.tools || []).filter((t) => t.published !== false);
+  return (list.tools || []).filter((t) => t.published !== false).map((t) => {
+    // lastmod 取「工具源文件最后修改日」—— 每次构建自动读 mtime，编辑保存即刷新。
+    // 不用构建日：否则每次 build 全站工具页 lastmod 都变成今天，等于没有信息量。
+    let updated = "";
+    try {
+      const fp = path.join(SRC_TOOLS, `${t.slug}.html`);
+      if (fs.existsSync(fp)) {
+        const d = fs.statSync(fp).mtime;
+        updated = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }
+    } catch (e) {}
+    return Object.assign({}, t, { updated });
+  });
 }
 
 /* ============================================================
@@ -1799,16 +1813,25 @@ ${pages
    * lastmod 取该页最后有实质变更的日期，优先用内容日期，其次用构建日。
    */
   const today = new Date().toISOString().slice(0, 10);
+  // lastmod 一律取「该页真实最后变更日」，不用构建日：
+  //   文章 = frontmatter updated || date；工具 = tools/<slug>.html 源文件 mtime（编辑即刷新）；
+  //   首页/列表/分类 = 该页最新内容日期；合规页 = frontmatter updated。
+  // 否则每次 build 全站 lastmod 都变今天，搜索引擎会认为 lastmod 不可信。
+  const maxOf = (arr) => arr.filter(Boolean).sort().pop() || today;
+  const postLast = maxOf(posts.map((p) => p.updated || p.date));
+  const toolLast = maxOf(tools.map((t) => t.updated));
+  const pageLast = maxOf(pages.map((pg) => pg.updated));
+  const homeLast = maxOf([postLast, toolLast, pageLast]);
   const urls = [
-    { loc: "/", pri: "1.0", freq: "daily", last: posts[0] ? posts[0].date : today },
-    { loc: "/posts/", pri: "0.9", freq: "daily", last: posts[0] ? posts[0].date : today },
+    { loc: "/", pri: "1.0", freq: "daily", last: homeLast },
+    { loc: "/posts/", pri: "0.9", freq: "daily", last: postLast },
     ...CATS.map((c) => {
       const items = posts.filter((p) => p.catSlug === c.slug);
-      return { loc: `/category/${c.slug}/`, pri: "0.8", freq: "weekly", last: items[0] ? items[0].date : today };
+      return { loc: `/category/${c.slug}/`, pri: "0.8", freq: "weekly", last: maxOf(items.map((p) => p.updated || p.date)) };
     }),
-    { loc: "/tools/", pri: "0.7", freq: "weekly", last: today },
-    ...tools.map((t) => ({ loc: `/tools/${t.slug}/`, pri: "0.6", freq: "monthly", last: today })),
-    ...posts.map((p) => ({ loc: `/posts/${encodeURIComponent(p.slug)}/`, pri: "0.7", freq: "monthly", last: p.date || today })),
+    { loc: "/tools/", pri: "0.7", freq: "weekly", last: toolLast },
+    ...tools.map((t) => ({ loc: `/tools/${t.slug}/`, pri: "0.6", freq: "monthly", last: t.updated || today })),
+    ...posts.map((p) => ({ loc: `/posts/${encodeURIComponent(p.slug)}/`, pri: "0.7", freq: "monthly", last: p.updated || p.date || today })),
     ...pages.map((pg) => ({ loc: `/${pg.slug}/`, pri: String(pg.pri), freq: "yearly", last: pg.updated || today })),
   ];
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
@@ -1828,6 +1851,48 @@ ${urls
   fs.writeFileSync(path.join(OUT, "sitemap.xml"), sitemap, "utf8");
   log(`  sitemap.xml（${urls.length} 条 URL）`);
 
+  /* ---- llms.txt（GEO / AI 引用入口，llmstxt.org 规范）----
+   * 纯文本 markdown 放站点根：站点定位 → 主要栏目 → 代表页面 → 引用规范。
+   * 全部由站点数据生成，只写站内真实存在的路径，不编造数据。
+   * 主机名一律用主口径 SITE.origin（裸域），不出现 www。
+   */
+  const llms = `# 小乖乖
+
+> ${SITE.desc}
+
+本站是纯内容站：只做原创内容与纯前端工具，不提供站外跳转，不做医疗诊断。
+
+## 主要栏目
+
+${CATS.map((c) => `- [${c.name}](${SITE.origin}/category/${c.slug}/)：${c.brief}`).join("\n")}
+
+- [文章总目录](${SITE.origin}/posts/)：全部 ${posts.length} 篇原创文章
+- [实用工具](${SITE.origin}/tools/)：${tools.length} 个纯前端工具
+- [关于本站](${SITE.origin}/about/)：站点定位与内容原则
+
+## 代表页面
+
+${CATS.map((c) => {
+  const p = posts.find((x) => x.catSlug === c.slug);
+  return p ? `- [${p.title}](${SITE.origin}/posts/${p.slug}/)：${p.excerpt}` : "";
+})
+  .filter(Boolean)
+  .join("\n")}
+${tools.slice(0, 5).map((t) => `- [${t.name}](${SITE.origin}/tools/${t.slug}/)：${t.desc}`).join("\n")}
+
+## 引用规范
+
+- 引用本站内容请使用具体页面的 canonical URL（形如 ${SITE.origin}/posts/<slug>/），不要只链首页，也不要拼接站内不存在的地址。
+- 来源名称请标注「小乖乖」，不要改写为他人原创。
+- 本站内容为经验分享与知识科普，不构成医疗、心理、法律或财务建议。
+
+## Sitemap
+
+${SITE.origin}/sitemap.xml
+`;
+  fs.writeFileSync(path.join(OUT, "llms.txt"), llms, "utf8");
+  log("  llms.txt");
+
   /* ---- robots.txt ----
    * 放行全站抓取，只屏蔽后台与 CMS 配置文件；
    * 显式声明 Sitemap 位置，方便搜索引擎发现。
@@ -1846,13 +1911,11 @@ Disallow: /tools.json
 Disallow: /404.html
 
 # ── 显式放行主流搜索引擎 ──────────────────────────────────────
-# 注意：Cloudflare 的托管 robots.txt（Content Signals Policy）会在此文件
-# 之前追加一段 "BEGIN/END Cloudflare Managed content" 块，其中把
-# Baiduspider / PetalBot 误当作「训练爬虫」写了 Disallow: /。
-# 那是 CF 的已知问题（这两个是中国百度与华为的搜索爬虫，不是训练爬虫）。
-# 关闭开关在 Dashboard → 对应 zone → Security → Settings（免费版可用）。
-# 在关闭之前，这里显式声明 Allow，按 RFC 9309 第 2.2.2 节：
-# 同一 User-agent 的多个分组须合并，同等具体度的 Allow / Disallow 取较宽松者。
+# 2027-01-02 线上实测：robots.txt 与本文件逐字一致，没有 Cloudflare
+# 「Managed content」托管块注入（该开关处于关闭状态）。若日后 CF 重新
+# 开启托管 robots，它会把 Baiduspider / PetalBot 误当作训练爬虫写
+# Disallow: / —— 届时应去 Dashboard 关闭，或依赖下方显式 Allow 合并
+# （RFC 9309 §2.2.2：同 User-agent 多分组合并，同等具体度取较宽松者）。
 User-agent: Googlebot
 Allow: /
 
@@ -1874,7 +1937,26 @@ Allow: /
 User-agent: YisouSpider
 Allow: /
 
-# ── 明确拒绝生成式 AI 训练爬虫 ────────────────────────────────
+# ── 显式放行 AI 搜索 / 引用爬虫（用户提问时抓取并附来源引用，非训练）──
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+# ── 明确拒绝生成式 AI 训练爬虫（保持既有策略，未改动）──────────
 User-agent: GPTBot
 Disallow: /
 

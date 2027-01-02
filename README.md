@@ -497,11 +497,29 @@ CSP 已在 9 个内容页块同步放行：
 
 | 产物 | 作用 | 关键点 |
 |---|---|---|
-| `/sitemap.xml` | 供 Google/Bing 索引 | 168 条 URL，含 `lastmod`/`changefreq`/`priority`；**不含** `/admin`、`404`、`*.json` |
-| `/robots.txt` | 抓取指引 | `Allow: /`；`Disallow: /admin/`、`/posts.json`、`/tools.json`、`/404.html`；末尾声明 Sitemap |
+| `/sitemap.xml` | 供 Google/Bing 索引 | 条目数随内容变化（2027-01-02 为 168 条），含 `lastmod`/`changefreq`/`priority`；**不含** `/admin`、`404`、`*.json`、分页/搜索页 |
+| `/robots.txt` | 抓取指引 | `Allow: /`；`Disallow: /admin/`、`/posts.json`、`/tools.json`、`/404.html`；**显式放行**搜索与 AI 引用爬虫、**明确拒绝**训练爬虫；末尾声明 Sitemap |
+| `/llms.txt` | GEO / AI 引用入口 | 定位 → 主要栏目 → 代表页 → 引用规范（引具体页 canonical URL）；全部由站点数据生成 |
 | `rel="sitemap"` | HTML 内声明 | `shell()` 自动注入 |
 | canonical | 去重 | 每页唯一，`https://xiaoguaiguai.cn<路径>` |
 | OG 标签 | 分享卡片 | `og:type/site_name/title/description/url` + `twitter:card` |
+
+**主机名口径**：全站统一**裸域 `https://xiaoguaiguai.cn`**（canonical / sitemap / robots / llms.txt 一致），不出现 `www` 子域。
+
+### robots.txt 与爬虫策略（2027-01-02 复核）
+
+- 放行：Googlebot / Bingbot / Baiduspider / PetalBot / Sogou / 360Spider / YisouSpider；
+  AI 引用爬虫 OAI-SearchBot / ChatGPT-User / PerplexityBot / Perplexity-User / Claude-SearchBot / Claude-User。
+- 拒绝：训练爬虫 GPTBot / ClaudeBot / Google-Extended / CCBot / Bytespider（**既有策略，未改动**）。
+- 2027-01-02 线上实测：`https://xiaoguaiguai.cn/robots.txt` 与构建产物**逐字一致**，无 Cloudflare
+  「Managed content」托管块注入；若 CF 托管 robots 被重新开启，会把 Baiduspider/PetalBot 误写成 Disallow，
+  需去 Dashboard 关闭（`_selfcheck.py` 与 `deploy.yml` 都会检测 `BEGIN Cloudflare Managed content` 并直接失败）。
+
+### sitemap lastmod 口径
+
+- 文章：frontmatter `updated`（无则 `date`）；工具：`tools/<slug>.html` 源文件 mtime（编辑保存即自动刷新）；
+  首页 / 列表 / 分类：该页最新内容日期；合规页：frontmatter `updated`。
+- **不使用构建日** —— 否则每次 build 全站 lastmod 都变今天，搜索引擎会认为 lastmod 不可信。
 
 提交入口：Google Search Console → 添加资源 `xiaoguaiguai.cn` → 提交 `https://xiaoguaiguai.cn/sitemap.xml`。
 

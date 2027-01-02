@@ -107,6 +107,11 @@
   Content-Type: text/plain; charset=utf-8
   Cache-Control: max-age=0, must-revalidate
 
+# ── llms.txt：GEO / AI 引用入口（纯文本）────────
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: max-age=0, must-revalidate
+
 # ── ads.txt：AdSense 授权声明 ──────────────────
 # 必须在根路径、纯文本、内容逐字（逗号 + 空格分隔），Google 按 URL 抓取校验。
 /ads.txt

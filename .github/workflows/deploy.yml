@@ -54,7 +54,7 @@ jobs:
           set -e
           for f in _dist/index.html _dist/404.html _dist/posts.json _dist/tools.json \
                    _dist/posts/index.html _dist/tools/index.html _dist/admin/config.yml \
-                   _dist/sitemap.xml _dist/robots.txt; do
+                   _dist/sitemap.xml _dist/robots.txt _dist/llms.txt; do
             if [ ! -f "$f" ]; then echo "::error::缺少构建产物 $f"; exit 1; fi
           done
           POSTS=$(node -e "console.log(require('./_dist/posts.json').count)")
@@ -189,6 +189,34 @@ jobs:
             *"User-agent: GPTBot|Disallow: /"*) ;;
             *) echo "::error::robots.txt 未拒绝 GPTBot"; exit 1 ;;
           esac
+          # AI 搜索/引用爬虫必须显式放行（GEO）
+          for ua in OAI-SearchBot ChatGPT-User PerplexityBot Claude-SearchBot; do
+            case "$RBT" in
+              *"User-agent: $ua|Allow: /"*) ;;
+              *) echo "::error::robots.txt 未显式放行 AI 引用爬虫 $ua"; exit 1 ;;
+            esac
+          done
+          # 训练爬虫保持拒绝（与既有策略一致）
+          for ua in ClaudeBot Google-Extended CCBot Bytespider; do
+            case "$RBT" in
+              *"User-agent: $ua|Disallow: /"*) ;;
+              *) echo "::error::robots.txt 未拒绝训练爬虫 $ua"; exit 1 ;;
+            esac
+          done
+          if grep -q 'BEGIN Cloudflare Managed content' _dist/robots.txt; then
+            echo "::error::robots.txt 出现 Cloudflare 托管块（会误禁 Baiduspider/PetalBot）"; exit 1
+          fi
+          # llms.txt（GEO / AI 引用入口）
+          if ! grep -q '^# 小乖乖' _dist/llms.txt; then
+            echo "::error::llms.txt 缺站点标题"; exit 1
+          fi
+          if ! grep -q '^## 引用规范' _dist/llms.txt; then
+            echo "::error::llms.txt 缺引用规范段"; exit 1
+          fi
+          if grep -qE 'www\.[a-z0-9-]+\.cn' _dist/llms.txt; then
+            echo "::error::llms.txt 出现 www 主机名（与主口径不一致）"; exit 1
+          fi
+          echo "  ✅ robots.txt 放行 AI 引用爬虫 / 拒绝训练爬虫；llms.txt 已生成"
           # 首页必须真的含内容（防止生成空壳）
           if ! grep -q 'class="hero-pick"' _dist/index.html; then
             echo "::error::首页缺少焦点推荐区块"; exit 1
